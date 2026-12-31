@@ -47,6 +47,7 @@ Then open `http://localhost:8080` (or `http://<your-pc-ip>:8080` from your phone
 - `static/app.js` — Interactive grid/list views, layout editor, fuzzy search, item CRUD
 - `Dockerfile` & `docker-compose.yml` — Ready for Arcane deployment
 - `.gitignore` & `.dockerignore` — Exclude local databases (`*.db`, `data/`), `.venv/`, `__pycache__/`, and `.env`
+- `RUNBOOK.md` — Repeatable GitHub + Arcane deployment, update, and troubleshooting runbook
 
 ## Source Control & Backups (Git / GitHub)
 
@@ -54,9 +55,10 @@ This project is linked to the public GitHub repository:
 
 - **Repository:** https://github.com/bfish2/hardware-drawers
 - **Branch:** `main` (tracking `origin/main`)
+- **Arcane Stack Folder:** `/opt/docker/Hardware-Drawers` on `192.168.86.124`
 - **Host Port:** `8085` (`8085:8080` in `docker-compose.yml`, since `8080` is used by `searxng`)
 
-To back up future code changes from PowerShell in this folder:
+### Local PC → GitHub
 
 ```powershell
 git add .
@@ -64,10 +66,14 @@ git commit -m "Describe your change"
 git push
 ```
 
-To pull changes from GitHub:
+### Pull & Rebuild on Docker Host
 
 ```powershell
-git pull
+ssh root@192.168.86.124 "cd /opt/docker/Hardware-Drawers && git pull && docker compose up -d --build"
 ```
 
-> **Note:** Local databases (`*.db`, `data/`) and `.env` files are excluded by `.gitignore`. Use the in-app **Backup ▾** menu to export JSON/CSV backups of your drawer contents.
+Then hard-refresh your browser (`Ctrl + F5`).
+
+> **Note:** Arcane's **Redeploy** button does **not** run `git pull` or pass `--build` for locally built (`build: .`) stacks, so use the SSH command above to update. See [RUNBOOK.md](RUNBOOK.md) for the full reusable setup and troubleshooting guide.
+>
+> Local databases (`*.db`, `data/`) and `.env` files are excluded by `.gitignore`. Use the in-app **Backup ▾** menu to export JSON/CSV backups of your drawer contents.
