@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workshop Hardware Drawers</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="3" y1="15" x2="21" y2="15"></line>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+            <line x1="10" y1="18" x2="14" y2="18"></line>
+          </svg>
+        </div>
+        <div>
+          <h1>Hardware Drawers</h1>
+          <span class="stats" id="statsText">Loading...</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btnNewCabinet">+ Cabinet</button>
+        <div class="dropdown">
+          <button class="btn btn-ghost" id="btnBackupMenu" aria-haspopup="true" aria-expanded="false">Backup ▾</button>
+          <div class="dropdown-menu" id="backupMenu" hidden>
+            <a href="/api/export/json" class="dropdown-item">Export JSON backup</a>
+            <a href="/api/export/csv" class="dropdown-item">Export CSV spreadsheet</a>
+            <button type="button" class="dropdown-item" id="btnImportJson">Restore JSON backup…</button>
+          </div>
+        </div>
+        <button class="btn btn-icon" id="btnTheme" title="Toggle light/dark theme" aria-label="Toggle theme">☀️</button>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Fuzzy search items, tags, or drawer code (e.g. m3 scrw, wago, A-1-1)..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="search-clear" id="btnClearSearch" hidden aria-label="Clear search">✕</button>
+      </div>
+      <div class="tag-strip" id="tagStrip"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Live Fuzzy Search Results -->
+    <section id="searchSection" class="search-section" hidden>
+      <div class="section-header">
+        <h2 id="searchTitle">Search Results</h2>
+        <button class="btn btn-ghost btn-sm" id="btnCloseSearch">Back to Cabinets</button>
+      </div>
+      <div id="searchResults" class="search-results"></div>
+    </section>
+
+    <!-- Cabinet Tabs & Visual Grid -->
+    <section id="cabinetsSection">
+      <div class="cabinet-tabs-bar">
+        <div class="cabinet-tabs" id="cabinetTabs"></div>
+        <div class="cabinet-toolbar" id="cabinetToolbar" hidden>
+          <div class="view-toggle" role="group" aria-label="Cabinet view mode">
+            <button class="btn btn-ghost btn-sm active" id="btnViewGrid" title="Visual grid view">Grid</button>
+            <button class="btn btn-ghost btn-sm" id="btnViewList" title="Mobile-friendly list view">List</button>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnEditLayout">Edit Layout</button>
+          <button class="btn btn-ghost btn-sm" id="btnCabSettings">Settings</button>
+        </div>
+      </div>
+
+      <div id="layoutHint" class="layout-hint" hidden>
+        <div>
+          <strong>Layout Editor:</strong> Tap any drawer to <em>Merge Right</em>, <em>Merge Down</em>, <em>Split</em>, or set a custom label.
+        </div>
+        <div class="layout-row-actions">
+          <button class="btn btn-ghost btn-sm" id="btnAddRowSmall">+ Small Row</button>
+          <button class="btn btn-ghost btn-sm" id="btnAddRowMed3">+ 3-Med Row</button>
+          <button class="btn btn-ghost btn-sm" id="btnAddRowLarge">+ 1-Large Row</button>
+          <button class="btn btn-ghost btn-sm" id="btnRemoveRow">− Bottom Row</button>
+          <button class="btn btn-primary btn-sm" id="btnDoneLayout">Done</button>
+        </div>
+      </div>
+
+      <div id="cabinetHeader" class="cabinet-header"></div>
+      <div id="cabinetGridWrap" class="cabinet-grid-wrap"></div>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <p>No cabinets yet. Add your first cabinet to start mapping your drawers.</p>
+        <button class="btn btn-primary" id="btnEmptyNewCab">+ Add First Cabinet</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Hidden file input for JSON restore -->
+  <input type="file" id="importFileInput" accept=".json,application/json" hidden />
+
+  <!-- Drawer Slide-Over Panel -->
+  <div class="backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="slide-panel" id="drawerPanel" aria-label="Drawer details" hidden>
+    <div class="panel-header">
+      <div>
+        <div class="drawer-code-pill" id="panelDrawerCode">A-1-1</div>
+        <div class="panel-subtitle" id="panelDrawerMeta">Cabinet A · Row 1</div>
+      </div>
+      <button class="btn btn-icon" id="btnClosePanel" aria-label="Close drawer panel">✕</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Layout tools (visible when Edit Layout mode is active) -->
+      <div id="panelLayoutTools" class="panel-card" hidden>
+        <h3>Drawer Size & Label</h3>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" id="btnMergeRight">Merge Right →</button>
+          <button class="btn btn-ghost btn-sm" id="btnMergeDown">Merge Down ↓</button>
+          <button class="btn btn-ghost btn-sm" id="btnSplitDrawer">Split to 1×1</button>
+        </div>
+        <form id="labelForm" class="inline-form" style="margin-top: 0.75rem;">
+          <input type="text" id="customLabelInput" placeholder="Optional custom label (blank = auto)" />
+          <button type="submit" class="btn btn-primary btn-sm">Save</button>
+        </form>
+      </div>
+
+      <!-- Items in this drawer -->
+      <div class="panel-section">
+        <h3>Items in Drawer</h3>
+        <div id="panelItemsList" class="items-list"></div>
+      </div>
+
+      <!-- Quick Add / Edit Item Form -->
+      <div class="panel-card">
+        <h3 id="itemFormTitle">Add Item</h3>
+        <form id="itemForm">
+          <input type="hidden" id="editItemId" value="" />
+          <label class="field">
+            <span>Item name / description</span>
+            <input type="text" id="itemNameInput" required placeholder="e.g. M3 x 8mm Socket Head Cap Screws" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Position</span>
+              <select id="itemPosSelect">
+                <option value="Full">Full (whole drawer)</option>
+                <option value="Front">Front</option>
+                <option value="Back">Back</option>
+                <option value="Left">Left</option>
+                <option value="Right">Right</option>
+                <option value="Front-Left">Front-Left</option>
+                <option value="Front-Right">Front-Right</option>
+                <option value="Back-Left">Back-Left</option>
+                <option value="Back-Right">Back-Right</option>
+              </select>
+            </label>
+            <label class="field" id="moveDrawerWrap" hidden>
+              <span>Drawer</span>
+              <select id="itemDrawerSelect"></select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Tags / category <small>(comma-separated, optional)</small></span>
+            <input type="text" id="itemTagsInput" placeholder="e.g. M3, stainless, metric" />
+          </label>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary" id="btnSaveItem">Add Item</button>
+            <button type="button" class="btn btn-ghost" id="btnCancelEdit" hidden>Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- New / Edit Cabinet Modal -->
+  <div class="backdrop" id="modalBackdrop" hidden></div>
+  <div class="modal" id="cabinetModal" role="dialog" aria-modal="true" hidden>
+    <div class="modal-header">
+      <h2 id="cabModalTitle">Add Cabinet</h2>
+      <button class="btn btn-icon" id="btnCloseCabModal" aria-label="Close">✕</button>
+    </div>
+    <form id="cabinetForm" class="modal-body">
+      <input type="hidden" id="editCabId" value="" />
+      <div class="field-row">
+        <label class="field" style="max-width: 120px;">
+          <span>Letter</span>
+          <input type="text" id="cabLetterInput" maxlength="6" required placeholder="B" />
+        </label>
+        <label class="field">
+          <span>Description <small>(optional)</small></span>
+          <input type="text" id="cabNameInput" placeholder="e.g. Electrical & Connectors" />
+        </label>
+      </div>
+      <div id="cabGridFields">
+        <div class="field-row">
+          <label class="field">
+            <span>Columns (left → right)</span>
+            <input type="number" id="cabColsInput" min="1" max="20" value="6" />
+          </label>
+          <label class="field">
+            <span>Rows (top → bottom)</span>
+            <input type="number" id="cabRowsInput" min="1" max="20" value="5" />
+          </label>
+        </div>
+        <label class="field">
+          <span>Starter Layout</span>
+          <select id="cabPresetSelect">
+            <option value="grid">Standard grid (all small 1×1 drawers)</option>
+            <option value="mixed_3med_1large">Small top rows + 3 medium + 1 large bottom</option>
+            <option value="med_and_large">3 medium drawers per row + 1 large bottom</option>
+          </select>
+        </label>
+        <p class="help-text">You can merge or split any drawers visually later using <strong>Edit Layout</strong>.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="btnDeleteCabinet" hidden>Delete Cabinet</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-ghost" id="btnCancelCabModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmitCab">Create Cabinet</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
