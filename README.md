@@ -50,10 +50,11 @@ Then open `http://localhost:8080` (or `http://<your-pc-ip>:8080` from your phone
 
 ## Source Control & Backups (Git / GitHub)
 
-This project is linked to the private GitHub repository:
+This project is linked to the public GitHub repository:
 
 - **Repository:** https://github.com/bfish2/hardware-drawers
 - **Branch:** `main` (tracking `origin/main`)
+- **Host Port:** `8085` (`8085:8080` in `docker-compose.yml`, since `8080` is used by `searxng`)
 
 To back up future code changes from PowerShell in this folder:
 
