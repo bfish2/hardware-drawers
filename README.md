@@ -46,3 +46,27 @@ Then open `http://localhost:8080` (or `http://<your-pc-ip>:8080` from your phone
 - `static/style.css` — Responsive dark/light theme styles (desktop grid + phone list/sheet layout)
 - `static/app.js` — Interactive grid/list views, layout editor, fuzzy search, item CRUD
 - `Dockerfile` & `docker-compose.yml` — Ready for Arcane deployment
+- `.gitignore` & `.dockerignore` — Exclude local databases (`*.db`, `data/`), `.venv/`, `__pycache__/`, and `.env`
+
+## Source Control & Backups (Git / GitHub)
+
+This project is linked to the private GitHub repository:
+
+- **Repository:** https://github.com/bfish2/hardware-drawers
+- **Branch:** `main` (tracking `origin/main`)
+
+To back up future code changes from PowerShell in this folder:
+
+```powershell
+git add .
+git commit -m "Describe your change"
+git push
+```
+
+To pull changes from GitHub:
+
+```powershell
+git pull
+```
+
+> **Note:** Local databases (`*.db`, `data/`) and `.env` files are excluded by `.gitignore`. Use the in-app **Backup ▾** menu to export JSON/CSV backups of your drawer contents.

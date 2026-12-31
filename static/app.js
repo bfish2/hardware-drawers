@@ -240,9 +240,18 @@
       cell.style.gridColumn = `${d.col_num} / span ${d.col_span}`;
       cell.style.gridRow = `${d.row_num} / span ${d.row_span}`;
 
-      const maxPreview = d.col_span >= 4 ? 5 : d.col_span >= 2 ? 3 : 2;
-      const shownItems = d.items.slice(0, maxPreview);
+      const isWide = d.col_span >= 2;
+      const shownItems = isWide ? d.items : d.items.slice(0, 2);
       const remaining = d.items.length - shownItems.length;
+
+      let previewStyle = "";
+      let previewClass = "drawer-preview";
+      if (isWide && shownItems.length > 2) {
+        const maxCols = d.col_span >= 4 ? 4 : Math.min(d.col_span, 3);
+        const rowsNeeded = Math.max(2, Math.ceil(shownItems.length / maxCols));
+        previewClass = "drawer-preview multi-col";
+        previewStyle = ` style="grid-template-rows: repeat(${rowsNeeded}, minmax(0, auto));"`;
+      }
 
       let previewHtml = "";
       if (d.items.length === 0) {
@@ -272,7 +281,7 @@
           <span class="drawer-code">${escapeHtml(d.code)}</span>
           ${d.items.length > 0 ? `<span class="drawer-count">${d.items.length}</span>` : ""}
         </div>
-        <div class="drawer-preview">${previewHtml}</div>
+        <div class="${previewClass}"${previewStyle}>${previewHtml}</div>
         <div class="drawer-handle" aria-hidden="true"></div>
         ${spanChip}
       `;
