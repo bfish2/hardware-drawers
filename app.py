@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import csv
 import difflib
 import io
@@ -7,6 +8,9 @@ import json
 import os
 import re
 import sqlite3
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,6 +19,10 @@ from flask import Flask, Response, jsonify, render_template, request
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("DB_PATH", str(BASE_DIR / "data" / "hardware.db")))
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+GITHUB_REPO = os.environ.get("GITHUB_REPO", "bfish2/hardware-drawers").strip()
+GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main").strip()
+GITHUB_BACKUP_PATH = os.environ.get("GITHUB_BACKUP_PATH", "hardware-drawers-backup.json").strip()
 
 app = Flask(__name__)
 app.config["JSON_SORT_KEYS"] = False
@@ -422,7 +430,7 @@ def index():
 
 @app.route("/api/health")
 def health():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "githubSyncConfigured": bool(GITHUB_TOKEN)})
 
 
 @app.route("/api/catalog", methods=["GET"])
@@ -809,6 +817,87 @@ def delete_item(item_id: int):
 
 
 # --- Export & Restore ---
+
+@app.route("/api/github-sync", methods=["POST"])
+def github_sync():
+    if not GITHUB_TOKEN:
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "configured": False,
+                    "error": (
+                        "GITHUB_TOKEN is not set yet. Add a fine-grained PAT "
+                        "(Contents: Read & write for bfish2/hardware-drawers) "
+                        "in Arcane Environment and redeploy."
+                    ),
+                }
+            ),
+            400,
+        )
+
+    with get_db() as conn:
+        cabinets = fetch_full_catalog(conn)
+
+    synced_at = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "app": "hardware-drawer-tracker",
+        "version": 1,
+        "exported_at": synced_at,
+        "cabinets": cabinets,
+    }
+    json_text = json.dumps(payload, indent=2)
+    stamp = synced_at.replace("T", " ")[:16] + " UTC"
+    api_url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/{urllib.parse.quote(GITHUB_BACKUP_PATH)}"
+    headers = {
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "hardware-drawers",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+    try:
+        sha = None
+        get_req = urllib.request.Request(
+            f"{api_url}?ref={urllib.parse.quote(GITHUB_BRANCH)}",
+            headers=headers,
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(get_req, timeout=15) as resp:
+                meta = json.loads(resp.read().decode("utf-8"))
+                sha = meta.get("sha")
+        except urllib.error.HTTPError as err:
+            if err.code != 404:
+                return (
+                    jsonify({"ok": False, "error": f"GitHub GET {GITHUB_BACKUP_PATH} returned HTTP {err.code}"}),
+                    502,
+                )
+
+        body: dict[str, Any] = {
+            "message": f"Sync live {GITHUB_BACKUP_PATH} ({stamp})",
+            "content": base64.b64encode(json_text.encode("utf-8")).decode("ascii"),
+            "branch": GITHUB_BRANCH,
+        }
+        if sha:
+            body["sha"] = sha
+
+        put_req = urllib.request.Request(
+            api_url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={**headers, "Content-Type": "application/json"},
+            method="PUT",
+        )
+        with urllib.request.urlopen(put_req, timeout=15) as resp:
+            resp.read()
+
+        return jsonify({"ok": True, "syncedAt": synced_at, "repo": GITHUB_REPO, "path": GITHUB_BACKUP_PATH})
+    except urllib.error.HTTPError as err:
+        detail = err.read().decode("utf-8", errors="ignore")[:160]
+        return jsonify({"ok": False, "error": f"GitHub PUT {GITHUB_BACKUP_PATH} returned HTTP {err.code}: {detail}"}), 502
+    except Exception as err:
+        return jsonify({"ok": False, "error": str(err)}), 502
+
 
 @app.route("/api/export/json", methods=["GET"])
 def export_json():

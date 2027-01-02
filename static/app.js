@@ -684,6 +684,30 @@
     }
   });
 
+  // Sync Live Backup to GitHub
+  const btnSyncGitHub = $("btnSyncGitHub");
+  if (btnSyncGitHub) {
+    btnSyncGitHub.addEventListener("click", async () => {
+      const orig = btnSyncGitHub.textContent;
+      btnSyncGitHub.disabled = true;
+      btnSyncGitHub.textContent = "Syncing...";
+      try {
+        const res = await fetch("/api/github-sync", { method: "POST" });
+        const payload = await res.json();
+        if (res.ok && payload.ok) {
+          toast(`Synced backup to ${payload.repo}`, "success");
+        } else {
+          toast(payload.error || "GitHub sync failed", "error");
+        }
+      } catch (err) {
+        toast(`GitHub sync failed: ${err.message}`, "error");
+      } finally {
+        btnSyncGitHub.disabled = false;
+        btnSyncGitHub.textContent = orig;
+      }
+    });
+  }
+
   // Backup Dropdown & JSON Restore
   $("btnBackupMenu").addEventListener("click", (e) => {
     e.stopPropagation();
